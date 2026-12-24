@@ -121,7 +121,7 @@ function patch(mat, def, v, name) {
       if(uSecOn>.5 && dot(vWP,uSec.xyz)>uSec.w) discard;
       if(uFade<.999){ float ig=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); if(ig>=uFade) discard; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      vec3 vv=normalize(vViewPosition); float nv=dot(normal,vv); bool rim=!gl_FrontFacing && nv<.08; if(!gl_FrontFacing && nv<.35){ normal=-normal; nv=-nv; } if(nv<.04) normal=normalize(normal+vv*(.04-nv));
+      vec3 vv=normalize(vViewPosition); float nv=dot(normal,vv); if(!gl_FrontFacing && nv<.35){ normal=-normal; nv=-nv; } if(nv<.04) normal=normalize(normal+vv*(.04-nv));
       #ifdef GRAIN
       { vec3 gp=vOP*uGrain.x*2.; float fp=length(fwidth(gp)); float gk=uGrain.y*(1.-smoothstep(.16,.42,fp))*mix(.3,1.,smoothstep(.03,.14,fp)),g2=.5*(1.-smoothstep(.07,.19,fp));
         if(gk>.004){ float hh=(vn(gp)+g2*vn(gp*2.3+7.))*gk/uGrain.x*.5; vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition); vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec3 gd=sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2)*.001; normal=normalize(abs(dt)*normal-gd); } }
@@ -145,7 +145,7 @@ function patch(mat, def, v, name) {
         gl_FragColor.a=max(gl_FragColor.a,uMark*.5)*uFade; gAux.a=uMark;
       #endif
       #if defined(SOLID)
-      if(uSecOn>.5 && !gl_FrontFacing && !rim){ float hs=smoothstep(.62,.72,abs(fract((gl_FragCoord.x*uHat+gl_FragCoord.y)/10.)*2.-1.)); gl_FragColor=vec4(mix(uCut,uCut*.66,hs),1.); gl_FragColor.rgb=mix(gl_FragColor.rgb,uMarkCol,uMark*.5); gAux=vec4(.5,.5,uMark,1.); }
+      if(uSecOn>.5 && !gl_FrontFacing){ float hs=smoothstep(.62,.72,abs(fract((gl_FragCoord.x*uHat+gl_FragCoord.y)/10.)*2.-1.)); gl_FragColor=vec4(mix(uCut,uCut*.66,hs),1.); gl_FragColor.rgb=mix(gl_FragColor.rgb,uMarkCol,uMark*.5); gAux=vec4(.5,.5,uMark,1.); }
       #endif`);
   };
   mat.customProgramCacheKey = () => 'xe';
