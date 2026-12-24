@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Giải phẫu ô tô</title>
+<meta name="description" content="Mô hình 3D một chiếc xe 4×4 với hơn 2.100 chi tiết: động cơ, hộp số, cầu, treo, lái, phanh, điện, thân vỏ. Bấm vào bộ phận nào thì phóng to bộ phận đó, tháo rời, cắt đôi xem bên trong, nổ máy xem nó chạy.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c6b66'/%3E%3Cpath d='M9.6 6.5h12.8l2.4 7H7.2z' fill='%23f3ead6'/%3E%3Cpath d='M11 8.3h10l1.4 4.2H9.6z' fill='%2312403d'/%3E%3Crect x='4.5' y='13.5' width='23' height='8.6' rx='2' fill='%23f3ead6'/%3E%3Crect x='12.2' y='15.6' width='7.6' height='4.4' rx='1' fill='%2318211f'/%3E%3Ccircle cx='8.5' cy='17.8' r='2.5' fill='%23ff5a1f'/%3E%3Ccircle cx='23.5' cy='17.8' r='2.5' fill='%23ff5a1f'/%3E%3Crect x='5.6' y='22.6' width='4.6' height='4.2' rx='1.2' fill='%230d1413'/%3E%3Crect x='21.8' y='22.6' width='4.6' height='4.2' rx='1.2' fill='%230d1413'/%3E%3C/svg%3E">
+<script>/* chọn nền sáng hay tối ngay từ đầu, kẻo màn hình chờ bị trắng chữ */try{var r=document.documentElement,t=r.dataset.theme,s=localStorage.getItem("xe.dark");r.dataset.look=(t?t=="dark":s===null?matchMedia("(prefers-color-scheme:dark)").matches:s=="1")?"dark":"light"}catch(e){}</script>
+<style>
+body{margin:0;background:#f4f5f4;color:#18211f;font-family:Barlow,"Segoe UI",system-ui,sans-serif}
+.load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center}
+:root[data-look=dark] body{background:#15191b;color:#e8edeb}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<canvas id="c" tabindex="0" aria-label="Mô hình 3D chiếc xe. Kéo để xoay, bấm vào bộ phận để phóng to. Danh sách bộ phận có ở bảng bên cạnh."></canvas>
+<div class="load" id="load"><h1>Giải phẫu ô tô</h1><p id="say">Đang lắp hơn 2.100 chi tiết của chiếc xe…</p><div class="rail"><i id="pct"></i></div></div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

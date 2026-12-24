@@ -1,0 +1,33 @@
+# Mỗi lần có thay đổi trên nhánh main thì dựng lại và đăng trang web
+name: Đăng trang web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.dang.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run web
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+      - id: dang
+        uses: actions/deploy-pages@v5

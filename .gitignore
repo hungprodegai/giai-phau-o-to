@@ -1,0 +1,10 @@
+# tải về bằng npm install
+node_modules/
+# máy tự tạo ra khi dựng
+dist/
+web/
+data/cache/
+Xe-Oto.html
+# cài đặt riêng của máy này
+.claude/
+*.log

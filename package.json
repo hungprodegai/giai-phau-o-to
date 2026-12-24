@@ -1,0 +1,33 @@
+{
+  "name": "giai-phau-o-to",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mô hình 3D một chiếc xe 4×4 với hơn 2.100 chi tiết: bấm vào bộ phận nào thì phóng to, tháo rời, cắt đôi xem bên trong",
+  "homepage": "https://hungprodegai.github.io/giai-phau-o-to/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hungprodegai/giai-phau-o-to.git"
+  },
+  "scripts": {
+    "dev": "vite",
+    "cad": "node cad/build.mjs",
+    "build": "node cad/build.mjs && node tools/vis.mjs && vite build && node tools/pack.mjs",
+    "web": "vite build && node tools/pack.mjs && node tools/web.mjs",
+    "thu": "node tools/thu/chay.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1"
+  },
+  "devDependencies": {
+    "manifold-3d": "^4.0.0",
+    "meshoptimizer": "^1.3.0",
+    "opentype.js": "^2.0.2",
+    "puppeteer-core": "^26.3.0",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
