@@ -82,8 +82,8 @@ export class Model {
       for (const k of n.kids) walk(k, W);
     };
     const R = new THREE.Matrix4().makeScale(0.001, 0.001, 0.001);
-    if (f.root || f.virtual) f.kids.forEach((k) => walk(k, R));
-    else { const chain = []; for (let q = f.parent; q && !q.root; q = q.parent) chain.unshift(q); let M = R; for (const q of chain) M = M.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3().copy(q.at).add(q.off).addScaledVector(q.ex, now ? q.parent.open : q.parent.openT), (!now && q.hq?.()) || q.obj.quaternion, q.obj.scale)); walk(f, M); }
+    const from = (n) => { const chain = []; for (let q = n.parent; q && !q.root; q = q.parent) chain.unshift(q); let M = R; for (const q of chain) M = M.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3().copy(q.at).add(q.off).addScaledVector(q.ex, now ? q.parent.open : q.parent.openT), (!now && q.hq?.()) || q.obj.quaternion, q.obj.scale)); walk(n, M); };
+    if (f.root || f.virtual) f.kids.forEach(from); else from(f);
     return out;
   }
   bvh(n) { return n.geo.boundsTree ??= new MeshBVH(n.geo, { indirect: true }); }

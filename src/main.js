@@ -6,6 +6,7 @@ import { Model } from './model.js';
 import { Motion } from './motion.js';
 import { SYSTEMS } from './systems.js';
 import { TOURS } from './tours.js';
+import { cutOf } from './cuts.js';
 import { Controls } from './controls.js';
 import { Labels } from './labels.js';
 import { Thumbs } from './thumbs.js';
@@ -45,12 +46,14 @@ async function start() {
     physical(n) { if (n.root) return [root]; if (n.virtual) return [root, n]; const t = [n]; for (let q = n.parent; q && !q.root; q = q.parent) t.unshift(q); const s = model.sys.get(t[0].sys); if (s && s.kids.length > 1) t.unshift(s); return [root, ...t]; },
     extent: (n) => bounds(n).getSize(new V3()).multiplyScalar(1000).toArray(),
     wake() { stage.dirty = Math.max(stage.dirty, 2); },
+    /** bảng đang trượt vào / ra: bỏ qua cú chạm kế tiếp lên xe, để chạm liền hai cái vào tay nắm không nhảy nhầm sang bộ phận khác */
+    hold() { tapLock = Math.max(tapLock, performance.now() + 450); },
 
     /** đi tới một bộ phận */
     go(n, o = {}) {
       if (!n) return; if (n.kids.length === 1 && (n.virtual || n.kids[0].kids.length)) n = n.kids[0]; if (this.tour && !o.tour) this.endTour(false); this.lens = { zoom: o.zoom, aim: o.aim };
       const old = this.f, at = this.trail.indexOf(n); this.trail = o.trail ?? (at >= 0 ? this.trail.slice(0, at + 1) : !old.root && old.kids.includes(n) ? [...this.trail, n] : this.physical(n)); this.f = n;
-      if (!memo.has(n.id)) memo.set(n.id, { mode: n.root || n.virtual || !n.kids.length ? 'solid' : 'open', open: 1, cut: { axis: null, t: 0.5, side: 0 } }); this.st = memo.get(n.id); if (o.mode) this.st.mode = o.mode;
+      if (!memo.has(n.id)) memo.set(n.id, { mode: n.root || n.virtual || !n.kids.length ? 'solid' : 'open', open: 1, cut: { axis: null, t: null, side: 0 } }); this.st = memo.get(n.id); if (o.mode) this.st.mode = o.mode;
       const deep = !n.virtual && !n.root, anc = new Set(); if (deep) for (let q = n.parent; q; q = q.parent) anc.add(q); for (const k of [root, ...model.nodes]) if (!anc.has(k) && k !== n) k.openT = 0;
       this.can = { solid: true, cut: true, xray: n.root || n.virtual ? true : model.nodes.some((k) => k.d.x && k !== n && model.under(k, n)), open: n.kids.length > 1 }; if (!this.can[this.st.mode]) this.st.mode = 'solid';
       model.focus = n; if (!o.keep) ui.shut(); tapLock = performance.now() + 380; motionHint(); this.hover(null); ui.tip(null); if (!o.first) ui.hint(false);
@@ -61,10 +64,17 @@ async function start() {
     /** áp dụng cách xem hiện tại rồi đưa camera tới */
     apply({ yaw, pitch, first, stay } = {}) {
       const { f, st } = this, { zoom = 1, aim } = this.lens, own = f.virtual ? root : f; own.openT = st.mode === 'open' ? st.open : 0; model.xray = st.mode === 'xray'; model.apart = st.mode === 'open'; if (calm.matches || first) for (const n of [root, ...model.nodes]) if (n.open !== n.openT) { n.open = n.openT; n.moved = true; }
-      const c = st.cut; if (st.mode === 'cut') { const s = bounds(f).getSize(new V3()); c.axis ??= s.z < s.x * 0.62 && s.z < s.y * 0.62 ? 'x' : 'z'; const y = yaw ?? stage.to.yaw; if (!c.side) c.side = c.axis === 'x' ? (Math.cos(y) >= 0 ? 1 : -1) : c.axis === 'z' ? (Math.sin(y) >= 0 ? 1 : -1) : 1; }
+      if (st.mode === 'cut') this.aimCut(yaw ?? stage.to.yaw);
       U.uSecOn.value = st.mode === 'cut' ? 1 : 0; if (st.mode === 'cut') this.plane(); model.refresh(!first && !calm.matches); this.layout(true); if (stay) { this.wake(); return; }
       const k = own.openT; if (st.mode === 'open') own.openT = 1; const at = { yaw: yaw ?? stage.to.yaw, pitch: pitch ?? clamp(stage.to.pitch, -0.25, 0.75) }, v = frame(f, at); if (aim) { const a = frame(aim, at); v.t = a.t; v.dist = a.dist; } own.openT = k;
       stage.fly({ ...v, dist: v.dist * zoom }, calm.matches ? 0.001 : 0.36); if (first || calm.matches) stage.jump(); stage.radius = v.r; ctl.region(v.t, v.r); const w = st.mode === 'cut' ? frame(f, { ...at, whole: true }) : v, now = first || !shade || w.r > shade.r; shade = { t: w.t, r: w.r, at: now ? 0 : performance.now() + 480 }; if (now) stage.shadow(w.t, w.r); labels.reset(); this.wake();
+    },
+    /** chọn nhát cắt: mặt cắt đi qua chi tiết chính của cụm, và bỏ đi phần nhỏ hơn hoặc phần đang che trước mắt */
+    aimCut(y) {
+      const c = this.st.cut, { f } = this, b = bounds(f), s = b.getSize(new V3()), [axis, id] = cutOf(f.id); c.axis ??= axis ?? (s.z < s.x * 0.62 && s.z < s.y * 0.62 ? 'x' : 'z');
+      const k = c.axis, m = id && (this.node(f.id + '/' + id) ?? this.node(id)), q = m && bounds(m), u = q ? clamp(((q.min[k] + q.max[k]) / 2 - b.min[k]) / s[k], 0.02, 0.98) : 0.5;
+      if (!c.side) c.side = c.t === null && u < 0.36 ? -1 : c.t === null && u > 0.64 ? 1 : k === 'x' ? (Math.cos(y) >= 0 ? 1 : -1) : k === 'z' ? (Math.sin(y) >= 0 ? 1 : -1) : 1;
+      c.t ??= c.side > 0 ? 1 - u : u;
     },
     setMode(m) {
       if (!this.can[m]) return; const st = this.st, was = st.mode; if (was === m) { if (m === 'open') { st.open = 1; } } st.mode = m; this.lens = {}; let yaw, pitch; ui.hint(false);
@@ -73,7 +83,7 @@ async function start() {
     /** xoay camera để nhìn thẳng vào mặt cắt */
     face(c, y) { if (c.axis === 'y') return [y, c.side > 0 ? 0.85 : -0.7]; const n = c.axis === 'x' ? (c.side > 0 ? 0 : Math.PI) : c.side * Math.PI / 2, d = Math.atan2(Math.sin(y - n), Math.cos(y - n)), lim = 0.55; return [n + clamp(d, -lim, lim), clamp(stage.to.pitch, 0.02, 0.3)]; },
     setOpen(v) { this.st.open = v; (this.f.virtual ? root : this.f).openT = v; labels.reset(); this.wake(); },
-    setCut({ axis, t }) { const c = this.st.cut; if (t !== undefined) { c.t = t; this.plane(); if (shade) shade.at = performance.now() + 250; this.wake(); return; } if (axis) { c.axis = axis; c.side = 0; this.apply({ stay: true }); } this.plane(); const [yaw, pitch] = this.face(c, stage.to.yaw); this.apply({ yaw, pitch }); ui.dock(); },
+    setCut({ axis, t }) { const c = this.st.cut; if (t !== undefined) { c.t = t; this.plane(); if (shade) shade.at = performance.now() + 250; this.wake(); return; } if (axis) { c.axis = axis; c.side = 0; c.t = null; this.apply({ stay: true }); } this.plane(); const [yaw, pitch] = this.face(c, stage.to.yaw); this.apply({ yaw, pitch }); ui.dock(); },
     plane() { const c = this.st.cut, b = bounds(this.f), k = c.axis, e = (b.max[k] - b.min[k]) * 0.002, L = b.max[k] - b.min[k] + 2 * e, p = c.side > 0 ? b.max[k] + e - L * c.t : b.min[k] - e + L * c.t; U.uSec.value.set(k === 'x' ? c.side : 0, k === 'y' ? c.side : 0, k === 'z' ? c.side : 0, p * c.side); labels.reset(); },
     home() { this.lens = {}; const v = viewOf(this.f); let [yaw, pitch] = v; if (this.st.mode === 'cut') [yaw, pitch] = this.face(this.st.cut, yaw); this.apply({ yaw, pitch }); },
     labelsOn() { return this.f.root && this.st.mode === 'solid' ? this.rootNames : this.names; },
@@ -130,7 +140,7 @@ async function start() {
   // ───────── chuột và phím ─────────
   const pick = (x, y, cam = stage.camera) => { ray.setFromCamera(new THREE.Vector2(x / stage.w * 2 - 1, 1 - y / stage.h * 2), cam); return model.pick(ray.ray); }; let point = null, touched = false;
   const ctl = new Controls(cv, stage, {
-    tap(x, y) { if (performance.now() < tapLock) return; const r = pick(x, y), k = r && model.childOf(r.n); if (k) { touched = false; app.go(k); } }, dbl(x, y) { if (performance.now() > tapLock && !pick(x, y)) { touched = false; app.home(); } },
+    tap(x, y, t) { if (t < tapLock || ui.sliding()) return; const r = pick(x, y), k = r && model.childOf(r.n); if (k) { touched = false; app.go(k); } }, dbl(x, y, t) { if (t > tapLock && !ui.sliding() && !pick(x, y)) { touched = false; app.home(); } },
     hover(x, y) { point = [x, y]; }, leave() { point = null; app.hover(null); ui.tip(null); cv.classList.remove('hit'); }, start(w) { touched = true; if (w) ui.tip(null); },
   });
   const ui = createUI(app, tall), labels = new Labels(ui.box, { stage, model, pick, go: (n) => app.go(n), hover: (n) => app.hover(n) }); app.thumbs = new Thumbs(stage, model, frame); app.ui = ui; app.labels = labels;
