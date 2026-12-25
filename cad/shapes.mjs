@@ -259,8 +259,8 @@ export function bevel({ z, m, b, cone, bore = 0, twist = 0, back = 5, hub = 0, p
 export function crown({ z, ro, ri, h = 16, face = 9, spiral = 22, tooth = 7, bolts = 0, rb = 0, bore = ri }) {
   const base = lx([[0, bore], [0, ro - 2], [h - face - 1.5, ro], [h - face, ro], [h, ri + 3], [h - 3, ri], [h * 0.5, ri], [h * 0.5, bore]], { c: 1 });
   const w = Math.PI * (ro + ri) / 2 / z * 0.62, K = 6, path = range(K + 1, (i) => { const f = i / K, r = lerp(ri + 1.5, ro - 0.6, f), a = spiral * (f - 0.5) - 5 * (f - 0.5) ** 2; return [lerp(h, h - face, (r - ri - 3) / (ro - ri - 3)) - 0.4, r * cos(a), r * sin(a)]; });
-  const t = sweep(path, [[-2.5, -w * 0.62], [tooth, -w * 0.24], [tooth, w * 0.24], [-2.5, w * 0.62]].reverse(), { up: [1, 0, 0], scale: (f) => lerp(0.68, 1, f) });
-  let v = t; if (v.ms[0].volume() < 0) v = t; const teeth = polar(z, (a) => v.rx(a));
+  const t = sweep(path, [[-2.5, -w * 0.62], [tooth, -w * 0.24], [tooth, w * 0.24], [-2.5, w * 0.62]], { up: [1, 0, 0], scale: (f) => lerp(0.68, 1, f) });
+  const teeth = polar(z, (a) => t.rx(a));
   let g = grp(base, teeth); if (bolts) g = grp(base.cut(polar(bolts, (a) => cx(5, -1, h).at(0, rb * sin(a), rb * cos(a)))), teeth); g.cr = 36; return g;
 }
 /** nạng chữ U của khớp các-đăng: hai tai có lỗ (trục lỗ dọc Y nếu ax='y'), miệng hướng +X, gốc = tâm chữ thập */

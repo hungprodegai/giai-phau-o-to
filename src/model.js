@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { material, pane, caster, FADE, U } from './materials.js';
+import { volume } from './cap.js';
 
 const FLUID = /^(oil|coolant|fluid)$/, SEE = /glass|lens|Clear|oil|coolant|fluid/i; // chất lỏng, vật trong suốt
 const D = Math.PI / 180, v0 = new THREE.Vector3(), m0 = new THREE.Matrix4();
@@ -87,9 +88,19 @@ export class Model {
     return out;
   }
   bvh(n) { return n.geo.boundsTree ??= new MeshBVH(n.geo, { indirect: true }); }
+  /** chi tiết đặc bị cắt ngay tại điểm p của mặt cắt, tính giống hệt lúc tô màu (cap.js) */
+  cutAt(p, dir) {
+    let best = null; const inv = new THREE.Matrix4(), lr = new THREE.Ray();
+    for (const n of this.meshes) {
+      if (n.look !== 'base' || !n.solid || !n.mesh.visible) continue; inv.copy(n.mesh.matrixWorld).invert(); lr.origin.copy(p).applyMatrix4(inv); if (!n.geo.boundingBox.containsPoint(lr.origin) || (best && volume(best.geo) < volume(n.geo))) continue;
+      lr.direction.copy(dir).transformDirection(inv); let k = 0; for (const h of this.bvh(n).raycast(lr, THREE.DoubleSide)) k += Math.sign(h.face.normal.dot(lr.direction)); if (k > 0) best = n;
+    }
+    return best;
+  }
   /** chi tiết đầu tiên mà tia ray chạm vào */
   pick(ray) {
     let best = null, bd = Infinity; const inv = new THREE.Matrix4(), lr = new THREE.Ray(), p = new THREE.Vector3(), sec = U.uSecOn.value > 0.5 ? U.uSec.value : null;
+    if (sec) { const s = v0.set(sec.x, sec.y, sec.z), k = (sec.w - ray.origin.dot(s)) / ray.direction.dot(s); if (k > 0 && ray.direction.dot(s) < 0) { ray.at(k, p); const n = this.cutAt(p, ray.direction); if (n) return { n, p: p.clone(), d: k }; } } // con trỏ đang ở trên mặt cắt
     for (const n of this.meshes) {
       if (n.look !== 'base' || !n.mesh.visible) continue; const m = n.mesh, g = n.geo;
       inv.copy(m.matrixWorld).invert(); lr.copy(ray).applyMatrix4(inv); if (!lr.intersectBox(g.boundingBox, p)) continue;

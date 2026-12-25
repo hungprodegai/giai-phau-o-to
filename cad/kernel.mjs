@@ -170,6 +170,20 @@ function flips(a, b) {
   }
   return false;
 }
+/** phép nở rồi co đường viền đôi khi để lại một gai tí hon gập ngược: bỏ đỉnh gai đi */
+function boGai(q) {
+  q = q.slice(); for (let i = 0, dem = 0; q.length > 3 && dem < q.length; dem++) {
+    const n = q.length, a = q[(i + n - 1) % n], p = q[i], b = q[(i + 1) % n], ux = p[0] - a[0], uy = p[1] - a[1], vx = b[0] - p[0], vy = b[1] - p[1], lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
+    if (Math.min(lu, lv) < 1 && ux * vx + uy * vy < -0.95 * lu * lv) { q.splice(i, 1); i = (i + q.length - 1) % q.length; dem = -1; } else i = (i + 1) % n;
+  }
+  return q;
+}
+/** chia mặt đã vát thành tam giác. Mép vát chồm qua nhau (gờ mỏng hơn hai lần cạnh vát) thì có tam giác bị lật: trả về null */
+function capTris(polys) {
+  let T, lat = 0; try { T = triangulate(polys, 1e-5); } catch { return null; }
+  const p = polys.flat(); for (const [i, j, k] of T) lat += Math.max(0, (p[k][0] - p[i][0]) * (p[j][1] - p[i][1]) - (p[j][0] - p[i][0]) * (p[k][1] - p[i][1])) / 2;
+  return lat < 0.02 ? T : null;
+}
 function meshS(pos, tri, cr) {
   return new S(new Manifold(new Mesh({ numProp: 3, vertProperties: new Float32Array(pos), triVerts: new Uint32Array(tri) })), cr);
 }
@@ -178,12 +192,12 @@ function extrudeW(p, a, b, c0 = 0, c1 = c0) {
   const h = b - a;
   c0 = Math.min(c0, h * 0.45); c1 = Math.min(c1, h * 0.45);
   if (c0 <= 0 && c1 <= 0) return new S(p.cs.extrude(h).translate(0, 0, a));
-  const polys = p.cs.simplify(0.004).toPolygons().filter((q) => q.length > 2);
+  const polys = p.cs.simplify(0.004).toPolygons().filter((q) => q.length > 2).map(boGai);
   if (!polys.length) return new S(p.cs.extrude(h).translate(0, 0, a));
-  let k = 1, lo, hi, ok = false;
+  let k = 1, lo, hi, tLo, tHi, ok = false;
   for (let t = 0; t < 5 && !ok; t++, k *= 0.55) {
     lo = bevelPolys(polys, c0 * k); hi = bevelPolys(polys, c1 * k);
-    ok = !flips(polys, lo) && !flips(polys, hi);
+    ok = !flips(polys, lo) && !flips(polys, hi) && !!(tLo = capTris(c0 > 0 ? lo : polys)) && !!(tHi = capTris(c1 > 0 ? hi : polys));
   }
   if (!ok) return new S(p.cs.extrude(h).translate(0, 0, a));
   const layers = [];
@@ -205,8 +219,8 @@ function extrudeW(p, a, b, c0 = 0, c1 = c0) {
   }
   try {
     const top = (layers.length - 1) * N;
-    for (const [i, j, l] of triangulate(layers[0][0], 1e-5)) tri.push(j, i, l);
-    for (const [i, j, l] of triangulate(layers.at(-1)[0], 1e-5)) tri.push(top + i, top + j, top + l);
+    for (const [i, j, l] of tLo) tri.push(j, i, l);
+    for (const [i, j, l] of tHi) tri.push(top + i, top + j, top + l);
     return meshS(pos, tri);
   } catch { return new S(p.cs.extrude(h).translate(0, 0, a)); }
 }
@@ -289,22 +303,24 @@ export const rod = (a, b, r, r2 = r, c = 0) => {
 };
 
 // ───────────────────────── Uốn ống, quét biên dạng ─────────────────────────
-/** đường gấp khúc 3D được bo góc bán kính `bend` */
-export function bendPath(pts, bend = 0, step = 11) {
+/** đường gấp khúc 3D được bo góc bán kính `bend`; full: hai đoạn ở đầu mút được uốn hết chiều dài */
+export function bendPath(pts, bend = 0, step = 11, full = false) {
   if (!bend) return pts;
   const out = [pts[0]];
   for (let i = 1; i < pts.length - 1; i++) {
     const p = pts[i], a = V.sub(pts[i - 1], p), b = V.sub(pts[i + 1], p), la = V.len(a), lb = V.len(b);
     const u = V.norm(a), v = V.norm(b), th = Math.acos(clamp(V.dot(u, v), -1, 1)), rb = p[3] ?? bend;
     if (Math.PI - th < 0.03) { out.push(p); continue; }
-    let t = rb / Math.tan(th / 2), r = rb; const tm = Math.min(la, lb) * 0.49;
+    let t = rb / Math.tan(th / 2), r = rb; const tm = Math.min(la * (full && i === 1 ? 1 : 0.49), lb * (full && i === pts.length - 2 ? 1 : 0.49));
     if (t > tm) { r *= tm / t; t = tm; }
     const m = V.norm(V.add(u, v)), o = V.add(p, V.mul(m, r / Math.sin(th / 2)));
     const s = V.sub(V.add(p, V.mul(u, t)), o), e = V.sub(V.add(p, V.mul(v, t)), o), tot = Math.PI - th;
     const k = Math.max(2, Math.ceil(tot / D2R / step));
+    // hai cung sát nhau thì nhập điểm nối làm một, để vành ống không nghiêng đè lên vành bên cạnh
+    const gan = 0.8 * r * Math.sin(tot / k / 2), sat = (q, w) => V.len(V.sub(q, w)) < gan;
     for (let j = 0; j <= k; j++) {
       const f = j / k, w0 = Math.sin((1 - f) * tot) / Math.sin(tot), w1 = Math.sin(f * tot) / Math.sin(tot);
-      out.push(V.add(o, V.add(V.mul(s, w0), V.mul(e, w1))));
+      const q = V.add(o, V.add(V.mul(s, w0), V.mul(e, w1))); if ((j === 0 && sat(q, out.at(-1))) || (j === k && i === pts.length - 2 && sat(q, pts.at(-1)))) continue; out.push(q);
     }
   }
   out.push(pts.at(-1));
@@ -372,8 +388,8 @@ export function sweep(path, sec, { closed = false, up, scale, hole } = {}) {
 }
 export const circlePts = (r, n = segs(r)) => range(n, (i) => [r * Math.cos(2 * Math.PI * i / n), r * Math.sin(2 * Math.PI * i / n)]);
 /** ống / dây tròn bán kính r đi qua các điểm; ri: lỗ rỗng; bend: bán kính uốn; smooth: đường cong mềm */
-export function pipe(pts, r, { ri = 0, bend = 0, smooth = 0, closed = false, seg, scale } = {}) {
-  const path = smooth ? spline(pts, smooth, closed) : bendPath(pts, bend);
+export function pipe(pts, r, { ri = 0, bend = 0, smooth = 0, closed = false, seg, scale, full, step = 11 } = {}) {
+  const path = smooth ? spline(pts, smooth, closed) : bendPath(pts, bend, step, full);
   const n = seg ?? clamp(segs(r), 8, 32);
   return sweep(path, circlePts(r, n), { closed, scale, hole: ri ? circlePts(ri, n) : null });
 }

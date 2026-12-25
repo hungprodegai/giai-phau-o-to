@@ -137,7 +137,7 @@ export class Stage {
   render(i = 0) {
     this.n = i; this.mAO.uniforms.sd.value = (i * 0.618034) % 1;
     const r = this.renderer, c = this.camera; r.info.reset(); this.com.nf.value.set(c.near, c.far); this.com.iP.value.copy(c.projectionMatrixInverse);
-    r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, c);
+    this.cap?.draw(); r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, c); if (this.cap) this.cap.quad.visible = false;
     const f = (m, t) => { this.fsq.material = m; r.setRenderTarget(t); r.render(this.fscene, this.fcam); };
     if (this.ao) {
       const a = this.mAO.uniforms, b = this.mBl.uniforms; a.R.value = Math.min(this.radius * 0.16, this.cam.dist * 0.05); a.K.value = 0.5 * c.projectionMatrix.elements[5];

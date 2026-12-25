@@ -1,7 +1,7 @@
 // ĐƯỜNG NẠP & PHUN XĂNG: hộp lọc gió, cổ hút, bướm ga, giàn phun
 import {
   S, P, V, sin, cos, range, lerp, once, circ, rect, rc, poly, hull2, uni2, sector, ring2, slot, ex, ey, ez, lx, ly, lz, cx, cy, cz, box, bx, ball,
-  grp, hull, polar, aim, rod, pipe, sweep, spline, loft, cast, F, rrPts,
+  grp, hull, polar, aim, rod, pipe, sweep, spline, loft, cast, F, rrPts, bendPath, circlePts,
 } from '../kernel.mjs';
 import { bolt, boltsAt, coil, oring, plug, thread, gear, hoseClamp, winding, hexP, nut } from '../shapes.mjs';
 import { N } from '../dsl.mjs';
@@ -66,7 +66,9 @@ const abOut = (g = 0) => rc(AB.x0 + g, AB.z0 + g, AB.x1 - g, AB.z1 - g, 24);
 const airLow = () => { const o = ey(abOut(), AB.y0, 930, 6, 1).add(ey(abOut(-7), 922, 930, 1.5), cx(36, 1690, 1760, 2).at(0, 880, 440)); return o.cut(ey(abOut(4), AB.y0 + 4, 940, 3, 0), cx(32, 1680, 1770).at(0, 880, 440)).add(...range(4, (i) => box(1470 + i * 62, 1474 + i * 62, AB.y0 - 6, AB.y0 + 60, AB.z0 - 4, AB.z0 + 6, 1))); };
 const airTop = () => { let o = ey(abOut(-7), 938, 946, 1.5).add(ey(abOut(), 938, 990, 1, 12), cz(40, 268, 345, 2).at(1550, 962)); o = o.cut(ey(abOut(4), 930, 985, 0, 9), cz(35.5, 260, 350).at(1550, 962)); return o.add(...range(5, (i) => box(1465 + i * 50, 1470 + i * 50, 988, 995, 350, 525, 1.6))); };
 const airEl = () => { const n = 46, w = AB.x1 - AB.x0 - 26, st = w / n, pts = []; for (let i = 0; i <= n; i++) pts.push([AB.x0 + 13 + i * st, i % 2 ? 944 : 905]); const p = [...pts.map(([x, y]) => [x, y + 0.5]), ...pts.map(([x, y]) => [x, y - 0.5]).reverse()]; return ez(new P(poly(p).cs), AB.z0 + 13, AB.z1 - 13).crease(16); };
-const mafG = () => grp(cz(40, 200, 268, 1.4, 35.5), cz(43, 200, 208, 1), cz(43, 259, 268, 1), box(-15, 15, 34, 58, 216, 246, 3), plug(18, 14, 20).at(0, 56, 231)).at(1550, 962);
+// ống vào turbo: đầu loe lọt lòng cảm biến MAF, đầu kia áp vào miệng hút máy nén; bán kính uốn luôn lớn hơn bán kính ống
+const ductG = () => sweep([[1550, 962, 210], ...bendPath([[1550, 962, 205.5], [1550, 962, 130, 38], [1450, 845, 235], [1372.1, 845, 235]], 60, 6, true)], circlePts(31, 32), { hole: circlePts(28, 32), scale: (_, i) => (i < 2 ? 35.3 / 31 : 1) });
+const mafG = () => grp(cz(40, 200, 268, 1.4, 35.5), cz(43, 200, 208, 1, 35.5), cz(43, 259, 268, 1, 35.5), box(-15, 15, 38, 58, 216, 246, 3), box(-4, 4, 2, 39, 223, 239, 1).cut(box(-6, 6, 7, 17, 226.5, 235.5)), ...[10, 14].map((y) => cz(0.6, 226, 236).at(0, y)), plug(18, 14, 20).at(0, 56, 231)).at(1550, 962);
 
 export default function () {
   const up = 'engine', sys = 'engine';
@@ -105,8 +107,8 @@ export default function () {
       N('low', 'Nửa dưới', 'Lower housing', { mat: 'plastic', g: airLow, ex: [0, 0, 0], d: 'Nửa bẩn: khí ngoài vào đây trước, lá cây và nước rơi lại đáy.', v: 'Nhựa PP' }),
       N('clips', 'Kẹp cài', 'Clips', { mat: 'steelBright', g: () => grp([1480, 1660].flatMap((x) => [[AB.z0 - 9, -1], [AB.z1 + 9, 1]].map(([z, s]) => grp(box(x - 9, x + 9, 916, 950, z - 1, z + 1, 0.4), box(x - 9, x + 9, 948, 950.5, z - s * 9 - 1, z + 1, 0.3))))), ex: [0, 40, 0], k: 1, d: 'Bật bằng tay để mở nắp, không cần dụng cụ.', v: 'Thép lò xo' }),
       N('maf', 'Cảm biến lưu lượng khí (MAF)', 'Mass air flow sensor', { mat: 'plastic', g: mafG, ex: [0, 90, -170], d: 'Sợi dây nung nóng bị gió làm nguội. Gió càng nhiều càng tốn điện để giữ nóng, nhờ đó ECU biết lượng khí.', v: 'Nhựa, dây platin', bad: 'Bám bụi thì đo sai, máy hao xăng và yếu.' }),
-      N('snorkel', 'Ống hút gió', 'Intake snorkel', { mat: 'plastic', g: () => pipe([[1756, 880, 440], [1784, 884, 440], [1806, 926, 440], [1816, 990, 440]], 36, { smooth: 7, ri: 33 }), ex: [150, 0, 0], d: 'Lấy gió mát phía sau mặt ca-lăng, đặt cao để tránh hút nước khi lội.', v: 'Nhựa PP' }),
-      N('duct', 'Ống gió vào turbo', 'Turbo inlet duct', { mat: 'rubber', g: () => pipe([[1550, 962, 204], [1548, 956, 176], [1500, 900, 206], [1420, 852, 238], [1384, 845, 235]], 33, { smooth: 8, ri: 29.5 }), ex: [-120, 60, -300], d: 'Dẫn khí sạch tới miệng hút của turbo.', v: 'Cao su bố vải' }),
+      N('snorkel', 'Ống hút gió', 'Intake snorkel', { mat: 'plastic', g: () => pipe([[1760.1, 880, 440], [1806, 880, 440], [1806, 990, 440]], 36, { bend: 41, ri: 33, full: true, step: 6 }), ex: [150, 0, 0], d: 'Lấy gió mát phía sau mặt ca-lăng, đặt cao để tránh hút nước khi lội.', v: 'Nhựa PP' }),
+      N('duct', 'Ống gió vào turbo', 'Turbo inlet duct', { mat: 'rubber', g: ductG, ex: [-120, 60, -300], d: 'Dẫn khí sạch tới miệng hút của turbo.', v: 'Cao su bố vải' }),
     ]),
   ];
 }

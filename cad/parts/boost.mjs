@@ -14,10 +14,10 @@ const runP = (x, z0) => spline([[x, 271, z0], [x, 273, 128], [x * 0.92, 284, 152
 const manG = () => {
   let s = cast(F.u(12, ...X.map((x) => F.path(runP(x, 104), 20)), F.path(logP, 25), F.path(downP(262), 28)), [-170, 170, 266, 326, 104, 232], 4.6, 0.2).and(box(-300, 300, 200, 400, 107, 400), box(-300, 300, FL[1], 400, -300, 400));
   s = s.add(...X.map((x) => ez(hull2(circ(27, x, 271), circ(12, x + 33, 252), circ(12, x - 33, 290)), 107, 118, 1.2)), ey(rect(78, 70, 12, XT, FL[2]), FL[1], FL[1] + 11, 1.4));
-  return s.cut(...X.map((x) => pipe(runP(x, 90), 15)), pipe(logP, 19.5), pipe(downP(240), 22, { bend: 14 }), ...X.flatMap((x) => [cz(4.6, 90, 130).at(x + 33, 252), cz(4.6, 90, 130).at(x - 33, 290)]), ...cor.map(([a, b]) => cy(4.6, 200, 300).at(XT + a, 0, FL[2] + b))).crease(60);
+  return s.cut(...X.map((x) => pipe(runP(x, 90), 15)), pipe(logP, 19.5), pipe(downP(240), 22, { bend: 40 }), ...X.flatMap((x) => [cz(4.6, 90, 130).at(x + 33, 252), cz(4.6, 90, 130).at(x - 33, 290)]), ...cor.map(([a, b]) => cy(4.6, 200, 300).at(XT + a, 0, FL[2] + b))).crease(60);
 };
 const cor = [[29, 25], [29, -25], [-29, 25], [-29, -25]];
-const shieldG = () => { const q = [[-176, 262, 128], [-176, 306, 134], [-160, 326, 168], [-150, 324, 206]], w = (d) => [[250 + 6, 124 + d], [300, 130 + d], [328, 160 + d * 0.6], [330, 200], [322, 218]]; const a = spline(w(0).map(([y, z]) => [z, y]), 5), b = a.map(([z, y]) => [z + 1.4, y + 1]); return ex(new P(poly([...a, ...b.reverse()]).cs), -168, 168, 0).cut(...range(6, (i) => box(-150 + i * 54, -118 + i * 54, 335, 325.4, 180, 187, 0)), box(XT - 46, XT + 46, 300, 340, 196, 240)).crease(30); };
+const shieldG = () => { const c = spline([[124, 256], [130, 300], [160, 328], [200, 330], [218, 322]], 5), side = (d) => c.map(([z, y], i) => { const a = c[Math.max(0, i - 1)], e = c[Math.min(c.length - 1, i + 1)], l = Math.hypot(e[0] - a[0], e[1] - a[1]); return [z - (e[1] - a[1]) / l * d, y + (e[0] - a[0]) / l * d]; }); return ex(new P(poly([...side(-0.6), ...side(0.6).reverse()]).cs), -168, 168, 0).cut(...range(6, (i) => box(-150 + i * 54, -118 + i * 54, 335, 325.4, 180, 187, 0)), box(XT - 46, XT + 46, 300, 340, 196, 240)).crease(30); };
 
 // ───── turbo: gốc = tâm trục, trục dọc X, phía +X là máy nén ─────
 // đường tâm vỏ xoắn: Rw = bán kính vành trong, r0→r1 bán kính ống, a0→a0+sw góc quanh trục, xo(r) = độ lệch dọc trục, tail = đoạn ống thẳng nối tiếp

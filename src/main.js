@@ -12,6 +12,7 @@ import { Labels } from './labels.js';
 import { Thumbs } from './thumbs.js';
 import { Gas } from './gas.js';
 import { Lights } from './lights.js';
+import { Cap } from './cap.js';
 import { Sound } from './sound.js';
 import { createUI, PAINTS } from './ui.js';
 import { lampOn, tint, U } from './materials.js';
@@ -24,7 +25,7 @@ async function start() {
   // phần vẽ 3D bị ngắt mà 5 giây không tự nối lại thì tải lại trang, mỗi phút nhiều nhất một lần
   let gap = 0; cv.addEventListener('webglcontextrestored', () => clearInterval(gap)); cv.addEventListener('webglcontextlost', () => { let s = 0; clearInterval(gap); gap = setInterval(() => { if (document.hidden || ++s < 5) return; clearInterval(gap); if (Date.now() - (+store.get('lai') || 0) > 6e4) { store.set('lai', Date.now()); location.reload(); } }, 1000); });
   const stage = new Stage(cv), data = await loadCar((p, chu) => { $('#pct').style.transform = `scaleX(${p})`; if (chu) $('#say').textContent = chu; });
-  const model = new Model(data, SYSTEMS), { root } = model, motion = new Motion(model), gas = new Gas(model, motion), lights = new Lights(model, stage), ray = new THREE.Raycaster(); stage.scene.add(root.obj); stage.extra = [...gas.list, ...lights.list];
+  const model = new Model(data, SYSTEMS), { root } = model, motion = new Motion(model), gas = new Gas(model, motion), lights = new Lights(model, stage), ray = new THREE.Raycaster(); stage.scene.add(root.obj); stage.extra = [...gas.list, ...lights.list]; stage.cap = new Cap(stage, model);
 
   // ───────── khung hình vừa khít một bộ phận ─────────
   const viewOf = (n) => { if (n.root) return [-0.66, 0.2]; for (let q = n; q && !q.root; q = q.parent) if (q.d.view) return q.d.view; return [-0.7, 0.25]; };
@@ -84,7 +85,8 @@ async function start() {
     face(c, y) { if (c.axis === 'y') return [y, c.side > 0 ? 0.85 : -0.7]; const n = c.axis === 'x' ? (c.side > 0 ? 0 : Math.PI) : c.side * Math.PI / 2, d = Math.atan2(Math.sin(y - n), Math.cos(y - n)), lim = 0.55; return [n + clamp(d, -lim, lim), clamp(stage.to.pitch, 0.02, 0.3)]; },
     setOpen(v) { this.st.open = v; (this.f.virtual ? root : this.f).openT = v; labels.reset(); this.wake(); },
     setCut({ axis, t }) { const c = this.st.cut; if (t !== undefined) { c.t = t; this.plane(); if (shade) shade.at = performance.now() + 250; this.wake(); return; } if (axis) { c.axis = axis; c.side = 0; c.t = null; this.apply({ stay: true }); } this.plane(); const [yaw, pitch] = this.face(c, stage.to.yaw); this.apply({ yaw, pitch }); ui.dock(); },
-    plane() { const c = this.st.cut, b = bounds(this.f), k = c.axis, e = (b.max[k] - b.min[k]) * 0.002, L = b.max[k] - b.min[k] + 2 * e, p = c.side > 0 ? b.max[k] + e - L * c.t : b.min[k] - e + L * c.t; U.uSec.value.set(k === 'x' ? c.side : 0, k === 'y' ? c.side : 0, k === 'z' ? c.side : 0, p * c.side); labels.reset(); },
+    /** đặt mặt phẳng cắt; nhích đi một phần trăm milimét để không trùng khít với mặt phẳng nào của chi tiết */
+    plane() { const c = this.st.cut, b = bounds(this.f), k = c.axis, e = (b.max[k] - b.min[k]) * 0.002, L = b.max[k] - b.min[k] + 2 * e, p = c.side > 0 ? b.max[k] + e - L * c.t : b.min[k] - e + L * c.t; U.uSec.value.set(k === 'x' ? c.side : 0, k === 'y' ? c.side : 0, k === 'z' ? c.side : 0, p * c.side - 1.37e-5); labels.reset(); },
     home() { this.lens = {}; const v = viewOf(this.f); let [yaw, pitch] = v; if (this.st.mode === 'cut') [yaw, pitch] = this.face(this.st.cut, yaw); this.apply({ yaw, pitch }); },
     labelsOn() { return this.f.root && this.st.mode === 'solid' ? this.rootNames : this.names; },
     toggleLabels() { const v = !this.labelsOn(), home = this.f.root && this.st.mode === 'solid', one = small.matches; if (home || one) this.rootNames = v; if (!home || one) { this.names = v; store.set('names', v ? '1' : '0'); } /* điện thoại: một công tắc chung cho mọi cách xem */ ui.dock(); this.apply({ stay: true }); this.refit(); },

@@ -86,7 +86,11 @@ export const LIB = {
 };
 /** màu mặt cắt: sơn theo nhóm vật liệu như mô hình bổ đôi trong trường dạy nghề. [tên khớp, màu, hướng gạch] */
 const CUT = [[/castIron|brakeDisc/, '#d43c28', 1], [/alu/, '#f07f5c', -1], [/Forged|gear|bearing$/i, '#94263a', 1], [/brass|bronze|copper|gold|bearingShell/, '#efa336', -1], [/rubber|tire|plastic|silicone|nylon|dial|screen|hose/, '#46545c', 1], [/gasket|paper|foam|felt|carpet|leather|fabric|friction|catalyst|ceramic/, '#d8bd8f', -1], [/paint(?!Frame)/, '#d43c28', -1], [/paintFrame/, '#7c2f2a', 1]];
-const cutOf = (k) => CUT.find((c) => c[0].test(k)) ?? [0, '#b9402f', -1];
+/** nhóm màu mặt cắt: [màu, hướng gạch]; nhóm cuối dành cho thép thường */
+export const CUTS = [...CUT.map((c) => [c[1], c[2]]), ['#b9402f', -1]];
+const nhom = new Map();
+/** vật liệu này thuộc nhóm màu nào */
+export const cutClass = (k) => { let i = nhom.get(k); if (i === undefined) { i = CUT.findIndex((c) => c[0].test(k)); nhom.set(k, i = i < 0 ? CUT.length : i); } return i; };
 /** tên chất liệu bằng tiếng Việt */
 export const STUFF = { paint: 'Thép dập, sơn màu xe', paintRoof: 'Thép dập, sơn kem', paintWheel: 'Thép dập, sơn kem', paintFrame: 'Thép sơn đen', paintFilter: 'Thép mỏng sơn cam', paintCover: 'Nhôm đúc sơn đỏ', castIron: 'Gang đúc', steelForged: 'Thép rèn', steelMach: 'Thép gia công', steel: 'Thép', steelBright: 'Thép mạ kẽm', steelDark: 'Thép nhuộm đen', spring: 'Thép lò xo', chrome: 'Thép mạ crôm', bearing: 'Thép ổ bi', bearingShell: 'Hợp kim đồng – chì', aluCast: 'Nhôm đúc', aluMach: 'Nhôm gia công', brass: 'Đồng thau', bronze: 'Đồng thiếc', copper: 'Đồng', copperRed: 'Dây đồng tráng men', heatInk: 'Mực in dẫn điện chứa bạc', gold: 'Mạ vàng', exhaust: 'Thép không gỉ', exhaustHot: 'Gang chịu nhiệt', rubber: 'Cao su', tire: 'Cao su và bố thép', rubberGrey: 'Cao su', silicone: 'Cao su silicon', hoseBlue: 'Cao su silicon', plastic: 'Nhựa', plasticGrey: 'Nhựa', plasticLight: 'Nhựa', plasticYellow: 'Nhựa', plasticRed: 'Nhựa', plasticBlue: 'Nhựa', plasticGreen: 'Nhựa', plasticWhite: 'Nhựa', nylon: 'Nhựa ni-lông', gasket: 'Thép lá phủ cao su', gasketRed: 'Vật liệu gioăng', paper: 'Giấy lọc', foam: 'Mút xốp', felt: 'Nỉ', carpet: 'Thảm nỉ', leather: 'Da', leatherDark: 'Giả da', fabric: 'Vải', ceramic: 'Gốm sứ', catalyst: 'Gốm tổ ong phủ bạch kim', friction: 'Vật liệu ma sát', brakeDisc: 'Gang', magnet: 'Nam châm', pcb: 'Mạch in', chip: 'Linh kiện bán dẫn', lead: 'Chì', oil: 'Dầu', coolant: 'Nước làm mát', fluid: 'Chất lỏng', tankClear: 'Nhựa trong mờ', glass: 'Kính', glassIn: 'Kính', glassOut: 'Kính', glassInner: 'Kính', glassFilm: 'Màng nhựa PVB', glassDark: 'Kính sẫm', lens: 'Kính trong', lensRed: 'Nhựa trong màu đỏ', lensAmber: 'Nhựa trong màu cam', bulb: 'Thuỷ tinh', led: 'Đi-ốt phát sáng', reflector: 'Nhựa tráng bạc', screen: 'Màn hình', needle: 'Nhựa', rotorPaint: 'Thép sơn', accent: 'Nhựa' };
 
@@ -98,17 +102,18 @@ export const FADE = { in: { value: 1 }, out: { value: 1 } };
 const ONE = { value: 1 }, ZERO = { value: 0 };
 
 function patch(mat, def, v, name) {
-  const ct = cutOf(name), u = { ...U, uCut: { value: new THREE.Color(ct[1]) }, uHat: { value: ct[2] }, uFade: v === 'in' ? FADE.in : v === 'out' ? FADE.out : ONE, uMark: v === 'hover' ? ONE : ZERO };
+  const ct = CUTS[cutClass(name)], u = { ...U, uCut: { value: new THREE.Color(ct[0]) }, uHat: { value: ct[1] }, uFade: v === 'in' ? FADE.in : v === 'out' ? FADE.out : ONE, uMark: v === 'hover' ? ONE : ZERO };
   const ghost = v === 'ghost', solid = !mat.transparent;
   mat.defines = { ...mat.defines, ...(def.grain && !ghost ? { GRAIN: '' } : {}), ...(ghost ? { GHOST: '' } : {}), ...(solid ? { SOLID: '' } : {}) };
   if (def.grain) u.uGrain = { value: new THREE.Vector2(...def.grain) };
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nvarying vec3 vOP;')
+    // centroid: ở mép nghiêng, vị trí tính ra luôn nằm trong tam giác, nên không điểm nào của nửa đã cắt lọt lại
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\ncentroid varying vec3 vWP;\nvarying vec3 vOP;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz; vOP=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       layout(location=1) out highp vec4 gAux;
-      varying vec3 vWP; varying vec3 vOP;
+      centroid varying vec3 vWP; varying vec3 vOP;
       vec3 neutral(vec3 c){ float x=min(c.r,min(c.g,c.b)),o=x<.08?x-6.25*x*x:.04; c-=o; float p=max(c.r,max(c.g,c.b)); if(p<.76)return c; float d=1.-.76,n=1.-d*d/(p+d-.76); c*=n/p; float g=1.-1./(.15*(p-n)+1.); return mix(c,vec3(n),g); }
       uniform vec4 uSec,uDome; uniform float uSecOn,uFade,uMark,uHat; uniform vec3 uCut,uMarkCol,uGhostCol;
       #ifdef GRAIN
